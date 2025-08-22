@@ -1,56 +1,69 @@
-import { useNavigate } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
 import axios from "axios";
+import useBlogPosts from "../hooks/useBlogPosts";
 
 function ViewPostPage() {
+  const { id } = useParams();
   const navigate = useNavigate();
 
-  const [posts, setPosts] = useState([]);
-  const [isError, setIsError] = useState(null);
-  const [isLoading, setIsLoading] = useState(null);
+  const [selectedPost, setSelectedPost] = useState(null);
+  const [isLoadingSelected, setIsLoadingSelected] = useState(true);
+  const [isErrorSelected, setIsErrorSelected] = useState(false);
 
-  const getPosts = async () => {
-    try {
-      setIsError(false);
-      setIsLoading(true);
-      const results = await axios("http://localhost:4000/posts");
-      setPosts(results.data.data);
-      setIsLoading(false);
-    } catch (error) {
-      setIsError(true);
-    }
-  };
+  const { posts, isLoading, isError } = useBlogPosts();
 
   useEffect(() => {
-    getPosts();
-  }, []);
+    const fetchSelectedPost = async () => {
+      try {
+        const response = await axios.get(`http://localhost:4000/posts/${id}`);
+        setSelectedPost(response.data);
+      } catch (error) {
+        console.error("Error fetching selected post:", error);
+        setIsErrorSelected(true);
+      } finally {
+        setIsLoadingSelected(false);
+      }
+    };
+
+    fetchSelectedPost();
+  }, [id]);
 
   return (
-    <div>
+    <div className="view-post-page">
       <h1>View Post Page</h1>
-      <div className="view-post-container">
-        <h2>Post Title</h2>
-        <p>Content</p>
-      </div>
 
-      <hr />
-      <div className="show-all-posts-container">
-        <h2>All Posts</h2>
-        {posts.map((post) => {
-          return (
+      {isLoadingSelected ? (
+        <p>Loading selected post...</p>
+      ) : isErrorSelected ? (
+        <p>Failed to load selected post.</p>
+      ) : (
+        <div className="selected-post">
+          <h2>{selectedPost.title}</h2>
+          <p>{selectedPost.content}</p>
+        </div>
+      )}
+
+      <h2>All Posts</h2>
+      {isLoading ? (
+        <p>Loading all posts...</p>
+      ) : isError ? (
+        <p>Failed to load posts.</p>
+      ) : (
+        <div className="board">
+          {Array.isArray(posts) && posts.map((post) => (
             <div key={post.id} className="post">
-              <h1>{post.title}</h1>
+              <h3>{post.title}</h3>
               <div className="post-actions">
-                <button className="view-button">View post</button>
+                <button onClick={() => navigate(`/post/view/${post.id}`)}>View post</button>
+                <button onClick={() => navigate(`/post/edit/${post.id}`)}>Edit post</button>
               </div>
             </div>
-          );
-        })}
-        {isError ? <h1>Request failed</h1> : null}
-        {isLoading ? <h1>Loading ....</h1> : null}
-      </div>
+          ))}
+        </div>
+      )}
 
-      <button onClick={() => navigate("/")}>Back to Home</button>
+      <button className="back-button" onClick={() => navigate("/")}>Back to Home</button>
     </div>
   );
 }
